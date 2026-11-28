@@ -16,7 +16,6 @@
  */
 
 import React from "react";
-import { ShieldCheck } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Reveal, Btn, PageHero, Masthead, SectionHeading } from "@/components/shared/ui";
 
@@ -31,7 +30,7 @@ interface Member {
 const CEO: Member = {
   name: "Oscar Munimang",
   role: "CEO",
-  img: "/images/team/oscar-munimang.jpg",
+  img: "/images/team/oscar-munimang-2.jpg",
 };
 
 const LEADERSHIP: Member[] = [
@@ -127,23 +126,23 @@ export function TeamView() {
           <Reveal className="mt-10">
             <article className="card-g hoverable group overflow-hidden">
               <div className="grid md:grid-cols-12">
-                <div className="overflow-hidden md:col-span-4">
+                {/* CEO portrait frame — kept one quarter smaller than the
+                    original featured span (4/12 → 3/12, min-height 440 → 330) */}
+                <div className="mx-auto w-3/4 overflow-hidden md:col-span-3 md:w-full">
                   <img
                     src={CEO.img}
                     alt={alt(CEO)}
-                    width={880}
-                    height={1100}
+                    width={896}
+                    height={1192}
                     loading="lazy"
                     decoding="async"
-                    className="aspect-[4/5] w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.02] md:aspect-auto md:h-full md:min-h-[440px]"
+                    className="aspect-[4/5] w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.02] md:aspect-auto md:h-full md:min-h-[330px]"
                   />
                 </div>
-                <div className="on-dark flex flex-col justify-center bg-navy-950 p-8 md:col-span-8 md:p-12 lg:p-14">
-                  <p className="eyebrow flex items-center gap-2.5 text-cyanx-500">
-                    <ShieldCheck size={14} strokeWidth={2.2} aria-hidden />
-                    {fr ? "Direction exécutive" : "Executive leadership"}
-                  </p>
-                  <h3 className="h2-g mt-4 max-w-[14ch] text-white">{CEO.name}</h3>
+                <div className="on-dark flex flex-col justify-center bg-navy-950 p-8 md:col-span-9 md:p-12 lg:p-14">
+                  <h3 className="font-heading text-[19px] font-semibold leading-tight text-white">
+                    {CEO.name}
+                  </h3>
                   <p className="mt-3 text-[clamp(1.05rem,1rem+0.35vw,1.3rem)] font-semibold text-cyanx-500">
                     {CEO.role}
                   </p>
