@@ -41,7 +41,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-local-*
+# root-level local scratch files only — must never match nested source
+# (this pattern once silently swallowed src/**/local-engine.ts)
+/local-*
 .claude
 .z-ai-config
 *.log
