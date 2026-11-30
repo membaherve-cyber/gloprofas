@@ -1,9 +1,11 @@
 /**
  * Static PHP structural validator — no PHP runtime needed.
  * Checks brace/paren/bracket balance while correctly skipping PHP
- * strings, comments and escape sequences.
+ * strings, comments, escape sequences and heredoc/nowdoc bodies
+ * (<<<'X' ... X; — the body is raw text: quotes and braces in it are
+ * literal, so they must not be counted as code).
  * Not a parser: catches the common porting errors (unbalanced
- * delimiters, unterminated strings/quotes).
+ * delimiters, unterminated strings/quotes/heredocs).
  */
 import fs from "fs";
 import path from "path";
@@ -23,6 +25,53 @@ function check(file) {
 
     switch (state) {
       case "code": {
+        if (c === "<" && next === "<" && src[i + 2] === "<") {
+          // Heredoc/nowdoc opening: <<<LABEL, <<<'LABEL' or <<<"LABEL".
+          let j = i + 3;
+          while (src[j] === " " || src[j] === "\t") j++;
+          let label = null;
+          const q = src[j];
+          if (q === "'" || q === '"') {
+            const end = src.indexOf(q, j + 1);
+            if (end > j + 1) {
+              const cand = src.slice(j + 1, end);
+              if (/^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*$/.test(cand)) {
+                label = cand;
+              }
+            }
+          } else {
+            const m = /^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*/.exec(src.slice(j));
+            if (m) label = m[0];
+          }
+          if (label) {
+            // Body starts on the line after the opening line.
+            while (i < src.length && src[i] !== "\n") i++;
+            // Closer line: optional indentation, then the label followed by
+            // a non-identifier char or end-of-line (PHP 7.3+ flexible syntax).
+            const closer = new RegExp(`^[ \\t]*${label}([^A-Za-z0-9_\\x80-\\xff]|$)`);
+            let closed = false;
+            while (i < src.length) {
+              if (src[i] === "\n") { line++; i++; }
+              const lineStart = i;
+              let nl = src.indexOf("\n", i);
+              if (nl === -1) nl = src.length;
+              if (closer.test(src.slice(lineStart, nl))) {
+                // Resume ordinary code at the closing label (trailing chars
+                // like ';' are normal code).
+                i = lineStart + (src.slice(lineStart, nl).length - src.slice(lineStart, nl).trimStart().length);
+                closed = true;
+                break;
+              }
+              i = nl;
+              if (i < src.length) { line++; i++; }
+            }
+            if (!closed) {
+              errors.push(`line ${line}: unterminated heredoc/nowdoc '${label}'`);
+              i = src.length;
+            }
+            break;
+          }
+        }
         if (c === "/" && next === "/") { state = "lineComment"; i++; break; }
         if (c === "#") { state = "lineComment"; break; }
         if (c === "/" && next === "*") { state = "blockComment"; i++; break; }
