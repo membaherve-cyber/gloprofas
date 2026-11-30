@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
+  Bot,
   ClipboardList,
   Inbox,
   LayoutDashboard,
@@ -22,6 +23,7 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { Reveal } from "@/components/shared/ui";
 import { AdminContentPanel } from "./admin-content";
+import { AdminAssistantPanel } from "./admin-assistant";
 
 interface AdminData {
   user: { name: string; email: string; role: string };
@@ -81,7 +83,7 @@ export function AdminView() {
   const [data, setData] = useState<AdminData | null>(null);
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
-  const [view, setView] = useState<"dashboard" | "content">("dashboard");
+  const [view, setView] = useState<"dashboard" | "content" | "assistant">("dashboard");
 
   // login state
   const [email, setEmail] = useState("admin@gloprofas.org");
@@ -271,7 +273,9 @@ export function AdminView() {
             <h1 className="h2-g mt-2">
               {view === "dashboard"
                 ? fr ? "Tableau de bord" : "Dashboard"
-                : fr ? "Centre de ressources — contenu" : "Resource Centre — content"}
+                : view === "content"
+                  ? fr ? "Centre de ressources — contenu" : "Resource Centre — content"
+                  : fr ? "Assistant IA Oskie — pilotage" : "Oskie AI Assistant — management"}
             </h1>
             <p className="mt-1 text-[13px] text-slatex-600">
               {data.user.name} · {data.user.email} · {data.user.role}
@@ -301,6 +305,17 @@ export function AdminView() {
                 <ClipboardList size={13} aria-hidden />
                 {fr ? "Contenu" : "Content"}
               </button>
+              <button
+                type="button"
+                onClick={() => setView("assistant")}
+                aria-pressed={view === "assistant"}
+                className={`inline-flex h-9 items-center gap-1.5 px-3.5 text-[12.5px] font-semibold transition-colors ${
+                  view === "assistant" ? "bg-navy-950 text-white" : "text-slatex-600 hover:text-brand-600"
+                }`}
+              >
+                <Bot size={13} aria-hidden />
+                {fr ? "Assistant IA" : "AI Assistant"}
+              </button>
             </div>
             <button type="button" onClick={load} className="btn-g btn-outline-g btn-sm-g">
               <RefreshCw size={14} aria-hidden />
@@ -318,6 +333,7 @@ export function AdminView() {
         </div>
 
         {view === "content" ? <AdminContentPanel /> : null}
+        {view === "assistant" ? <AdminAssistantPanel /> : null}
 
         {/* KPIs */}
         {view === "dashboard" ? (

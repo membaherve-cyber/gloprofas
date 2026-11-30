@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * Oskie — GLOPROFAS AI Assistant floating widget.
- * Calls POST /api/assistant (server-side LLM with GLOPROFAS content grounding).
- * Responsible educational guidance only.
+ * Oskie — GLOPROFAS hybrid AI Assistant floating widget.
+ * Multi-turn conversation with server-side memory (visitor-isolated),
+ * timestamps, reset control, typing indicator, sources and error states.
+ * Pipeline (all server-side): local engine → Groq → Gemini → fallback.
  */
 
-import React, { useEffect, useRef, useState } from "react";
-import { Send, X } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Send, X, RotateCcw } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { A } from "@/lib/router";
 
@@ -15,7 +16,43 @@ type Msg = {
   role: "user" | "assistant";
   content: string;
   sources?: { title: string; href: string }[];
+  at?: number; // epoch ms — message timestamp
 };
+
+const VISITOR_KEY = "gloprofas-visitor";
+const CONVERSATION_KEY = "gloprofas-chat-conv";
+
+function getVisitorId(): string {
+  try {
+    let v = window.localStorage.getItem(VISITOR_KEY);
+    if (!v || !/^[a-zA-Z0-9_-]{8,64}$/.test(v)) {
+      const buf = new Uint8Array(16);
+      crypto.getRandomValues(buf);
+      v = Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+      window.localStorage.setItem(VISITOR_KEY, v);
+    }
+    return v;
+  } catch {
+    return "anon-visitor-fallback";
+  }
+}
+
+function getConversationId(): string | null {
+  try {
+    return window.sessionStorage.getItem(CONVERSATION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setConversationId(id: string | null): void {
+  try {
+    if (id) window.sessionStorage.setItem(CONVERSATION_KEY, id);
+    else window.sessionStorage.removeItem(CONVERSATION_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 /**
  * Oskie brand mark — the GLOPROFAS "G", used on the assistant launcher
@@ -45,10 +82,12 @@ export function AssistantLauncher() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [engine, setEngine] = useState<string | null>(null); // last response engine
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const convRef = useRef<string | null>(null);
 
-  const suggestions =
+  const suggestionChips =
     locale === "fr"
       ? [
           "Ce message WhatsApp est-il une arnaque ?",
@@ -62,8 +101,12 @@ export function AssistantLauncher() {
         ];
 
   useEffect(() => {
+    convRef.current = getConversationId();
+  }, []);
+
+  useEffect(() => {
     if (open && msgs.length === 0) {
-      setMsgs([{ role: "assistant", content: t("assistant.welcome") }]);
+      setMsgs([{ role: "assistant", content: t("assistant.welcome"), at: Date.now() }]);
     }
   }, [open, msgs.length, t]);
 
@@ -88,27 +131,62 @@ export function AssistantLauncher() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const reset = useCallback(() => {
+    const prev = convRef.current;
+    convRef.current = null;
+    setConversationId(null);
+    setMsgs([{ role: "assistant", content: t("assistant.welcome"), at: Date.now() }]);
+    setError(null);
+    setEngine(null);
+    // Tell the server to close the old conversation (best effort).
+    if (prev) {
+      void fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locale,
+          visitorId: getVisitorId(),
+          conversationId: prev,
+          reset: true,
+        }),
+      }).catch(() => undefined);
+    }
+  }, [locale, t]);
+
   async function send(text: string) {
     const question = text.trim();
     if (!question || busy) return;
     setInput("");
     setError(null);
-    const history = [...msgs, { role: "user" as const, content: question }];
+    const history = [...msgs, { role: "user" as const, content: question, at: Date.now() }];
     setMsgs(history);
     setBusy(true);
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: question, locale }),
+        body: JSON.stringify({
+          message: question,
+          locale,
+          visitorId: getVisitorId(),
+          conversationId: convRef.current,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data?.error ?? "assistant_error");
       }
+      convRef.current = data.conversationId ?? convRef.current;
+      setConversationId(data.conversationId ?? "");
+      setEngine(typeof data.engine === "string" ? data.engine : null);
       setMsgs([
         ...history,
-        { role: "assistant", content: data.answer, sources: data.sources },
+        {
+          role: "assistant",
+          content: data.answer,
+          sources: data.sources,
+          at: Date.now(),
+        },
       ]);
     } catch (e) {
       const code = e instanceof Error ? e.message : "error";
@@ -119,6 +197,29 @@ export function AssistantLauncher() {
       setBusy(false);
     }
   }
+
+  const formatTime = (at?: number) => {
+    if (!at) return "";
+    try {
+      return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(at));
+    } catch {
+      return "";
+    }
+  };
+
+  const statusLabel =
+    engine === "groq" || engine === "gemini"
+      ? locale === "fr"
+        ? "Réponse IA vérifiée"
+        : "AI-assisted answer"
+      : engine === "local" || engine === "fallback"
+        ? locale === "fr"
+          ? "Conseils GLOPROFAS"
+          : "GLOPROFAS guidance"
+        : t("assistant.name");
 
   return (
     <>
@@ -153,8 +254,17 @@ export function AssistantLauncher() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-heading text-[14.5px] font-bold leading-tight text-ink-900">Oskie</p>
-              <p className="truncate text-[11.5px] text-slatex-600">{t("assistant.name")}</p>
+              <p className="truncate text-[11.5px] text-slatex-600">{statusLabel}</p>
             </div>
+            <button
+              type="button"
+              onClick={reset}
+              aria-label={t("assistant.clear")}
+              title={t("assistant.clear")}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-900 transition-colors duration-300 hover:bg-black/[0.05]"
+            >
+              <RotateCcw size={15} aria-hidden />
+            </button>
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -173,29 +283,40 @@ export function AssistantLauncher() {
           >
             {msgs.map((m, i) => (
               <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
-                <div
-                  className={`max-w-[85%] rounded-[18px] px-3.5 py-2.5 text-[13.5px] leading-relaxed ${
-                    m.role === "user"
-                      ? "bg-brand-600 text-white"
-                      : "border border-black/[0.08] bg-white text-ink-900 shadow-e1"
-                  }`}
-                >
-                  <p className="whitespace-pre-wrap">{m.content}</p>
-                  {m.sources && m.sources.length > 0 ? (
-                    <div className="mt-2.5 border-t border-line-200 pt-2">
-                      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slatex-600">
-                        {t("assistant.sources")}
-                      </p>
-                      <ul className="space-y-1">
-                        {m.sources.map((s, j) => (
-                          <li key={j}>
-                            <A href={s.href} className="text-[12px] font-semibold text-brand-600 hover:underline">
-                              {s.title}
-                            </A>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                <div className={m.role === "user" ? "max-w-[85%]" : "max-w-[92%]"}>
+                  <div
+                    className={`rounded-[18px] px-3.5 py-2.5 text-[13.5px] leading-relaxed ${
+                      m.role === "user"
+                        ? "bg-brand-600 text-white"
+                        : "border border-black/[0.08] bg-white text-ink-900 shadow-e1"
+                    }`}
+                  >
+                    <p className="whitespace-pre-wrap">{m.content}</p>
+                    {m.sources && m.sources.length > 0 ? (
+                      <div className="mt-2.5 border-t border-line-200 pt-2">
+                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slatex-600">
+                          {t("assistant.sources")}
+                        </p>
+                        <ul className="space-y-1">
+                          {m.sources.map((s, j) => (
+                            <li key={j}>
+                              <A href={s.href} className="text-[12px] font-semibold text-brand-600 hover:underline">
+                                {s.title}
+                              </A>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+                  {m.at ? (
+                    <p
+                      className={`mt-1 text-[10.5px] text-slatex-400 ${
+                        m.role === "user" ? "text-right" : ""
+                      }`}
+                    >
+                      {formatTime(m.at)}
+                    </p>
                   ) : null}
                 </div>
               </div>
@@ -218,9 +339,9 @@ export function AssistantLauncher() {
           </div>
 
           {/* Suggestions */}
-          {msgs.length <= 1 ? (
+          {msgs.length <= 1 && !busy ? (
             <div className="flex flex-wrap gap-2 border-t border-black/[0.08] bg-white px-4 py-3">
-              {suggestions.map((s) => (
+              {suggestionChips.map((s) => (
                 <button
                   key={s}
                   type="button"

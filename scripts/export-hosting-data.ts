@@ -66,8 +66,6 @@ async function main() {
     return { slug: a.slug, title: c.title, summary: c.summary };
   });
 
-  await db.$disconnect();
-
   /* Assistant grounding corpus. */
   const corpus = {
     categories: ZITE_CONTENT.categories.map((c) => ({
@@ -132,6 +130,49 @@ async function main() {
   fs.mkdirSync(resourcesPath.slice(0, resourcesPath.lastIndexOf("/")), { recursive: true });
   fs.writeFileSync(resourcesPath, JSON.stringify(resourcesPayload));
 
+  /* Oskie chatbot — knowledge base + configuration for the LWS PHP layer.
+     These carry the dev admin's KB edits and chatbot settings into the
+     deployment bundle (no secrets: API keys stay in the server env). */
+  const baseDir = resourcesPath.slice(0, resourcesPath.lastIndexOf("/"));
+  const [kbRows, configRow] = await Promise.all([
+    db.chatbotKnowledge.findMany({ orderBy: [{ locale: "asc" }, { intent: "asc" }] }),
+    db.chatbotConfig.findUnique({ where: { id: "singleton" } }),
+  ]);
+  const kbPayload = kbRows
+    .filter((k) => k.enabled)
+    .map((k) => {
+      let triggers: string[] = [];
+      try {
+        const parsed = JSON.parse(k.triggers);
+        if (Array.isArray(parsed)) triggers = parsed.filter((t) => typeof t === "string");
+      } catch { /* keep empty */ }
+      return {
+        slug: k.slug,
+        intent: k.intent,
+        locale: k.locale,
+        triggers,
+        answer: k.answer,
+        enabled: k.enabled,
+        priority: k.priority,
+      };
+    });
+  fs.writeFileSync(baseDir + "/chatbot-kb.json", JSON.stringify(kbPayload));
+
+  if (configRow) {
+    const cfg = JSON.parse(configRow.content) as Record<string, unknown>;
+    // Strip anything sensitive-ish — the config blob only ever contains
+    // public parameters, but export a whitelist to be certain.
+    const publicCfg: Record<string, unknown> = {};
+    if (cfg.providers && typeof cfg.providers === "object") publicCfg.providers = cfg.providers;
+    if (cfg.limits && typeof cfg.limits === "object") publicCfg.limits = cfg.limits;
+    if (cfg.quotas && typeof cfg.quotas === "object") publicCfg.quotas = cfg.quotas;
+    if (cfg.circuitBreaker && typeof cfg.circuitBreaker === "object") publicCfg.circuitBreaker = cfg.circuitBreaker;
+    if (typeof cfg.extraInstructions === "string") publicCfg.extraInstructions = cfg.extraInstructions;
+    fs.writeFileSync(baseDir + "/chatbot-config.json", JSON.stringify(publicCfg));
+  }
+
+  await db.$disconnect();
+
   console.log(
     `exported ${indicators.length} indicators, ${articles.length} article summaries, ` +
       `${corpus.categories.length} categories, ${corpus.alerts.length} alerts → ${apiPath}`
@@ -141,6 +182,7 @@ async function main() {
       `${store.checklists.length} checklists, ${store.videos.length} videos, ` +
       `${store.directory.length} countries → ${resourcesPath}`
   );
+  console.log(`exported chatbot layer: ${kbPayload.length} KB entries → ${baseDir}/chatbot-kb.json`);
 }
 
 main().catch((e) => {

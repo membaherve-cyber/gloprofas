@@ -19,6 +19,7 @@ $map = [
     '/api/admin/login' => '/api/admin/login.php',
     '/api/admin/logout' => '/api/admin/logout.php',
     '/api/admin/data' => '/api/admin/data.php',
+    '/api/admin/chatbot' => '/api/admin/chatbot.php',
 ];
 
 if (isset($map[$uri])) {

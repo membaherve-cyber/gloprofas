@@ -228,3 +228,78 @@ model CheckerPattern {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
+
+// ---------------- Oskie AI chatbot models ----------------
+
+model ChatConversation {
+  id           String         @id @default(cuid())
+  visitorKey   String         // hashed anonymous visitor identifier (isolation)
+  locale       String         @default("en")
+  summary      String         @default("") // rolling two-sentence summary
+  status       String         @default("active") // active | closed
+  messageCount Int            @default(0)
+  lastAt       DateTime       @default(now())
+  createdAt    DateTime       @default(now())
+  messages     ChatMessage[]
+
+  @@index([visitorKey])
+  @@index([lastAt])
+}
+
+model ChatMessage {
+  id             String          @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user | assistant
+  content        String
+  engine         String          @default("local") // local | groq | gemini | fallback
+  model          String?
+  sources        String          @default("[]") // JSON [{title, href}]
+  latencyMs      Int             @default(0)
+  createdAt      DateTime        @default(now())
+
+  @@index([conversationId])
+  @@index([createdAt])
+}
+
+model ChatUsage {
+  id               String   @id @default(cuid())
+  provider         String // local | groq | gemini | fallback
+  model            String   @default("")
+  intent           String   @default("")
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  totalTokens      Int      @default(0)
+  cachedTokens     Int      @default(0) // reported by the provider when available
+  success          Boolean  @default(true)
+  errorCode        String?
+  latencyMs        Int      @default(0)
+  day              String // YYYY-MM-DD (daily quota counter bucket)
+  createdAt        DateTime @default(now())
+
+  @@index([provider, day])
+  @@index([createdAt])
+}
+
+model ChatbotConfig {
+  id        String   @id @default("singleton")
+  content   String // JSON configuration blob (no secrets — keys live in env)
+  updatedAt DateTime @updatedAt
+}
+
+model ChatbotKnowledge {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  intent    String // greeting | about | mission | services | sessions | limitations | contact | nav | faq
+  locale    String   @default("en") // en | fr
+  triggers  String   @default("[]") // JSON array of trigger phrases
+  answer    String
+  enabled   Boolean  @default(true)
+  priority  Int      @default(0)
+  hits      Int      @default(0)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([intent, enabled])
+  @@index([locale])
+}
