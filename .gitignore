@@ -61,3 +61,6 @@ server.log
 upload/
 .zscripts/dev.pid
 mini-services/mock-ai-provider/mock-log.jsonl
+
+# LWS redeploy staging (transient, served via dev preview for user download)
+public/lws-redeploy-*/
