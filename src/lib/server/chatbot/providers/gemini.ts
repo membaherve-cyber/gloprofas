@@ -58,7 +58,7 @@ export async function callGemini(params: GeminiCallParams): Promise<ProviderCall
         contents,
         generationConfig: {
           maxOutputTokens: params.maxOutputTokens,
-          temperature: 0.4,
+          temperature: 0.6,
         },
       }),
       signal: controller.signal,

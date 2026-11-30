@@ -439,10 +439,14 @@ export function matchKb(
       } else if (t.includes(q) && q.length >= 6) {
         s = 0.8;
       } else {
-        // token coverage: fraction of trigger tokens present in the query
+        // token coverage: fraction of trigger tokens present as whole words
+        // in the query. Word-level equality — substring matching would let
+        // "they" match the trigger "hey" (observed false positive).
         const tTokens = t.split(/\s+/).filter((w) => w.length > 2);
         if (tTokens.length > 0) {
-          const covered = tTokens.filter((w) => q.includes(w)).length / tTokens.length;
+          const qWords = new Set(q.split(/\s+/));
+          const covered =
+            tTokens.filter((w) => qWords.has(w)).length / tTokens.length;
           if (covered >= 0.8) s = covered * 0.75;
         }
       }

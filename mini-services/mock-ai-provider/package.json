@@ -1,0 +1,9 @@
+{
+  "name": "mock-ai-provider",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Test double for Groq/Gemini APIs — verifies the Oskie gateway pipeline (failover, prompts, usage) when the real providers are geo-blocked from the sandbox network.",
+  "scripts": {
+    "dev": "bun --hot index.ts"
+  }
+}

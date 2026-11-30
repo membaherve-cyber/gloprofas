@@ -56,7 +56,7 @@ export async function callGroq(params: GroqCallParams): Promise<ProviderCallResu
         model,
         messages,
         max_completion_tokens: params.maxOutputTokens,
-        temperature: 0.4,
+        temperature: 0.6,
         stream: false,
       }),
       signal: controller.signal,

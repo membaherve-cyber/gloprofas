@@ -37,7 +37,7 @@ function chatbot_call_gemini(array $p): array {
         'contents' => $contents,
         'generationConfig' => [
             'maxOutputTokens' => $p['maxOutputTokens'],
-            'temperature' => 0.4,
+            'temperature' => 0.6,
         ],
     ], JSON_UNESCAPED_UNICODE);
 

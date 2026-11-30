@@ -60,3 +60,4 @@ server.log
 /tool-results/
 upload/
 .zscripts/dev.pid
+mini-services/mock-ai-provider/mock-log.jsonl

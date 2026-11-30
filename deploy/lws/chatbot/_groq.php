@@ -30,7 +30,7 @@ function chatbot_call_groq(array $p): array {
         'model' => $p['model'],
         'messages' => $messages,
         'max_completion_tokens' => $p['maxOutputTokens'],
-        'temperature' => 0.4,
+        'temperature' => 0.6,
         'stream' => false,
     ], JSON_UNESCAPED_UNICODE);
 

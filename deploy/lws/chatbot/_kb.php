@@ -219,10 +219,14 @@ function chatbot_match_kb(string $query, string $locale, array $kb): ?array {
             } elseif (mb_len($q) >= 6 && strpos($t, $q) !== false) {
                 $s = 0.8;
             } else {
+                // Token coverage: fraction of trigger tokens present as whole
+                // words in the query. Word-level equality — substring matching
+                // would let "they" match the trigger "hey" (observed false positive).
                 $tTokens = array_values(array_filter(explode(' ', $t), static fn($w) => mb_len($w) > 2));
                 if (count($tTokens) > 0) {
+                    $qWords = array_flip(explode(' ', $q));
                     $covered = 0;
-                    foreach ($tTokens as $w) if (strpos($q, $w) !== false) $covered++;
+                    foreach ($tTokens as $w) if (isset($qWords[$w])) $covered++;
                     $ratio = $covered / count($tTokens);
                     if ($ratio >= 0.8) $s = $ratio * 0.75;
                 }
