@@ -222,7 +222,7 @@ export async function runChat(req: ChatRequest): Promise<
     req.reset ? null : prevConversationId,
     locale,
     config.limits.conversationTtlHours
-  ).catch(() => null);
+  ).catch((e) => { console.error("[chatbot] getOrCreateConversation failed:", e); return null; });
   if (!conversation) return { ok: false, error: "server_error" };
 
   // Detected language: message first, then conversation, then client hint.
