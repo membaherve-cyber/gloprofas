@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import { ShieldCheck, Siren, MessageCircleQuestion, Radar } from "lucide-react";
+import { ShieldCheck, Siren, MessageCircleQuestion, Radar, LockKeyhole } from "lucide-react";
 import { A } from "@/lib/router";
 import { useI18n } from "@/lib/i18n";
 import { R, L } from "@/lib/content/copy";
@@ -146,20 +146,29 @@ export function Footer() {
           <p>
             © {year} {R(L.footer.rights, locale)}
           </p>
-          <nav aria-label={t("legal.privacy")} className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <A href="/legal/privacy" className="text-[#424245] transition-colors duration-300 hover:text-ink-900 hover:underline">
-              {t("legal.privacy")}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <nav aria-label={t("legal.privacy")} className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <A href="/legal/privacy" className="text-[#424245] transition-colors duration-300 hover:text-ink-900 hover:underline">
+                {t("legal.privacy")}
+              </A>
+              <A href="/legal/terms" className="text-[#424245] transition-colors duration-300 hover:text-ink-900 hover:underline">
+                {t("legal.terms")}
+              </A>
+              <A href="/legal/cookies" className="text-[#424245] transition-colors duration-300 hover:text-ink-900 hover:underline">
+                {t("legal.cookies")}
+              </A>
+            </nav>
+            {/* Team backoffice access — elevated as a high-contrast CTA button */}
+            <A
+              href="/admin"
+              rel="nofollow"
+              aria-label={locale === "fr" ? "Connexion équipe — backoffice GLOPROFAS" : "Team log in — GLOPROFAS backoffice"}
+              className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink-900 px-4 py-2 text-[12.5px] font-semibold text-white shadow-[0_2px_10px_rgba(0,0,0,0.22)] ring-1 ring-black/5 transition-all duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-px hover:bg-black hover:shadow-[0_6px_18px_rgba(0,0,0,0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f5f5f7] active:translate-y-0 active:scale-[0.97]"
+            >
+              <LockKeyhole size={14} strokeWidth={2.2} aria-hidden />
+              {locale === "fr" ? "Connexion équipe" : "Team Log in"}
             </A>
-            <A href="/legal/terms" className="text-[#424245] transition-colors duration-300 hover:text-ink-900 hover:underline">
-              {t("legal.terms")}
-            </A>
-            <A href="/legal/cookies" className="text-[#424245] transition-colors duration-300 hover:text-ink-900 hover:underline">
-              {t("legal.cookies")}
-            </A>
-            <A href="/admin" className="text-[#424245] transition-colors duration-300 hover:text-ink-900 hover:underline" rel="nofollow">
-              {locale === "fr" ? "Connexion équipe" : "Team log in"}
-            </A>
-          </nav>
+          </div>
         </div>
       </div>
     </footer>
