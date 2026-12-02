@@ -32,7 +32,8 @@ import urllib.request
 from ftplib import FTP, FTP_TLS, error_perm
 
 SITE = "gloprofas.org"
-EXTRACT_URL = f"https://{SITE}/extract.php?key=glp-deploy-7f3a9c1e"
+# NB: extract.php reads $_GET['k'] (not 'key') — keep in sync with deploy/lws/extract.php
+EXTRACT_URL = f"https://{SITE}/extract.php?k=glp-deploy-7f3a9c1e"
 CHUNK = 64 * 1024
 
 
