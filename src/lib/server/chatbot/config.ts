@@ -103,7 +103,11 @@ export const DEFAULT_CONFIG: ChatbotConfigShape = {
     gemini: {
       enabled: true,
       baseUrl: "https://generativelanguage.googleapis.com",
-      model: "gemini-3.8-flash",
+      // 3.5-flash-lite: verified live from LWS (2026-12-02) — 3.8-flash
+      // hangs with 503 "high demand" and 3.5-flash returns 503 as well;
+      // 2.5-flash is 404 "no longer available to new users" and Google's
+      // 404 message recommends migrating to 3.5-flash-lite.
+      model: "gemini-3.5-flash-lite",
       timeoutMs: 20000,
       maxRetries: 1,
     },

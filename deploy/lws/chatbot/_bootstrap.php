@@ -64,7 +64,10 @@ function chatbot_default_config(): array {
             'gemini' => [
                 'enabled' => true,
                 'baseUrl' => 'https://generativelanguage.googleapis.com',
-                'model' => 'gemini-3.8-flash',
+                // Verified live from LWS (2026-12-02): 3.8-flash hangs (503
+                // high demand), 3.5-flash 503s, 2.5-flash 404s; Google's 404
+                // message recommends migrating to 3.5-flash-lite.
+                'model' => 'gemini-3.5-flash-lite',
                 'timeoutMs' => 20000,
                 'maxRetries' => 1,
             ],
