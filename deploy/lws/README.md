@@ -59,6 +59,13 @@ or set the `GROQ_API_KEY` / `GEMINI_API_KEY` server environment variables
 in the LWS panel. Never place keys in files inside the web root and never
 commit them to Git.
 
+The staged redeploy package (`public/lws-redeploy-7f3a9c1e/site.zip`, see
+Redeploy below) ships a `gloprofas-private/chatbot/keys.json` so the
+providers activate on extraction; rotate the keys by re-uploading that
+one file or by setting the env vars in the panel (env takes precedence).
+Auth failures (401/403) trip the circuit breaker and fall back to the
+local engine — dead keys never break the chatbot.
+
 ## Redeploy procedure
 
 1. Build the static site (isolated copy so the dev server is untouched):
